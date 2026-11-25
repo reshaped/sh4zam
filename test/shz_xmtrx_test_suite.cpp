@@ -622,6 +622,47 @@ static bool check_xmtrx_rotation_(const char* order, bool init, F&& fn) {
     return true;
 }
 
+template<typename F>
+static bool check_xmtrx_trs_(const char* order, F&& fn) {
+    static const shz::vec3 positions[] = {
+        {  0.0f,   0.0f,  0.0f },
+        { 10.0f, -20.0f, 30.0f },
+        { -3.5f,   4.25f, -7.75f },
+    };
+    static const shz::vec3 scales[] = {
+        {  1.0f,  1.0f,  1.0f },
+        {  2.0f, -3.0f,  4.0f },
+        { -0.5f,  1.5f, -2.25f },
+    };
+
+    for(size_t i = 0; i < sizeof(positions) / sizeof(positions[0]); ++i) {
+        const shz::vec3& pos = positions[i];
+        const shz::vec3& scl = scales[i];
+
+        for(const auto& a : rotation_angles_) {
+            shz::mat4x4 res;
+            shz_glm_mat4 ref;
+            vec3 glm_pos = { pos.x, pos.y, pos.z };
+            vec3 glm_scl = { scl.x, scl.y, scl.z };
+
+            randomize_xmtrx_();
+            shz::xmtrx::load(rotation_start_);
+            memcpy(ref.glm, rotation_start_, sizeof(rotation_start_));
+
+            fn(pos, a[0], a[1], a[2], scl);
+            shz::xmtrx::store(&res);
+
+            glm_translate(ref.glm, glm_pos);
+            glm_rotate_ordered_(ref.glm, order, a[0], a[1], a[2]);
+            glm_scale(ref.glm, glm_scl);
+
+            if(!rotation_matches_glm_(res, ref.glm))
+                return false;
+        }
+    }
+    return true;
+}
+
 // A rotation by 16-bit binary angles, 0x4000 per quarter turn, against the radian rotation of each angle.
 static bool check_xmtrx_rotation_u16_(void (*u16)(uint16_t), void (*radians)(float)) {
     const uint16_t angles[] = { 0x0000, 0x2000, 0x4000, 0x8000, 0xc000, 0x04d2, 0xfedc, 0xffff };
@@ -5129,6 +5170,230 @@ GBL_TEST_CASE(rotate_yxz_u16)
     }
 GBL_TEST_CASE_END
 
+GBL_TEST_CASE(trs_xyz)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("xyz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_xyz(pos, a0, a1, a2, scl);
+    }));
+    GBL_TEST_VERIFY(check_xmtrx_trs_("xyz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_xyz(pos, shz::vec3(a0, a1, a2), scl);
+    }));
+    // Double arguments must select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("xyz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_xyz(pos, static_cast<double>(a0), static_cast<double>(a1), static_cast<double>(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        static_assert(noexcept(shz::xmtrx::trs_xyz(pos, 0.3, -1.2f, 2.5, scl)));
+        static_assert(noexcept(shz::xmtrx::trs_xyz(pos, 0.3, -1, 2.5L, scl)));
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_xyz(float)", [](const shz::vec3& p, float x, float y, float z, const shz::vec3& s) {
+                shz::xmtrx::trs_xyz(p, x, y, z, s);
+            },
+            "translate + rotate_xyz + scale", [](const shz::vec3& p, float x, float y, float z, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_xyz(x, y, z);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, 0.3f, -1.2f, 2.5f, scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_zyx)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zyx", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zyx(pos, a0, a1, a2, scl);
+    }));
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zyx", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zyx(pos, shz::vec3(a2, a1, a0), scl);
+    }));
+    // Double arguments must select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zyx", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zyx(pos, static_cast<double>(a0), static_cast<double>(a1), static_cast<double>(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        static_assert(noexcept(shz::xmtrx::trs_zyx(pos, 0.3, -1.2f, 2.5, scl)));
+        static_assert(noexcept(shz::xmtrx::trs_zyx(pos, 0.3, -1, 2.5L, scl)));
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_zyx(float)", [](const shz::vec3& p, float z, float y, float x, const shz::vec3& s) {
+                shz::xmtrx::trs_zyx(p, z, y, x, s);
+            },
+            "translate + rotate_zyx + scale", [](const shz::vec3& p, float z, float y, float x, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_zyx(z, y, x);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, 2.5f, -1.2f, 0.3f, scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_zxy)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zxy", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zxy(pos, a0, a1, a2, scl);
+    }));
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zxy", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zxy(pos, shz::vec3(a1, a2, a0), scl);
+    }));
+    // Double arguments must select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zxy", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zxy(pos, static_cast<double>(a0), static_cast<double>(a1), static_cast<double>(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        static_assert(noexcept(shz::xmtrx::trs_zxy(pos, 0.3, -1.2f, 2.5, scl)));
+        static_assert(noexcept(shz::xmtrx::trs_zxy(pos, 0.3, -1, 2.5L, scl)));
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_zxy(float)", [](const shz::vec3& p, float z, float x, float y, const shz::vec3& s) {
+                shz::xmtrx::trs_zxy(p, z, x, y, s);
+            },
+            "translate + rotate_zxy + scale", [](const shz::vec3& p, float z, float x, float y, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_zxy(z, x, y);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, 2.5f, 0.3f, -1.2f, scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_yxz)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("yxz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_yxz(pos, a0, a1, a2, scl);
+    }));
+    GBL_TEST_VERIFY(check_xmtrx_trs_("yxz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_yxz(pos, shz::vec3(a1, a0, a2), scl);
+    }));
+    // Double arguments must select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("yxz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_yxz(pos, static_cast<double>(a0), static_cast<double>(a1), static_cast<double>(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        static_assert(noexcept(shz::xmtrx::trs_yxz(pos, 0.3, -1.2f, 2.5, scl)));
+        static_assert(noexcept(shz::xmtrx::trs_yxz(pos, 0.3, -1, 2.5L, scl)));
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_yxz(float)", [](const shz::vec3& p, float y, float x, float z, const shz::vec3& s) {
+                shz::xmtrx::trs_yxz(p, y, x, z, s);
+            },
+            "translate + rotate_yxz + scale", [](const shz::vec3& p, float y, float x, float z, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_yxz(y, x, z);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, -1.2f, 0.3f, 2.5f, scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_xyz_u16)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("xyz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_xyz(pos, fsca_angle_(a0), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    // A double beside uint16_t angles must not select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("xyz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_xyz(pos, static_cast<double>(fsca_angle_(a0)), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_xyz(uint16_t)", [](const shz::vec3& p, uint16_t x, uint16_t y, uint16_t z, const shz::vec3& s) {
+                shz::xmtrx::trs_xyz(p, x, y, z, s);
+            },
+            "translate + rotate_xyz(uint16_t) + scale", [](const shz::vec3& p, uint16_t x, uint16_t y, uint16_t z, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_xyz(x, y, z);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, fsca_angle_(0.3f), fsca_angle_(-1.2f), fsca_angle_(2.5f), scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_zyx_u16)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zyx", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zyx(pos, fsca_angle_(a0), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    // A double beside uint16_t angles must not select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zyx", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zyx(pos, static_cast<double>(fsca_angle_(a0)), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_zyx(uint16_t)", [](const shz::vec3& p, uint16_t z, uint16_t y, uint16_t x, const shz::vec3& s) {
+                shz::xmtrx::trs_zyx(p, z, y, x, s);
+            },
+            "translate + rotate_zyx(uint16_t) + scale", [](const shz::vec3& p, uint16_t z, uint16_t y, uint16_t x, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_zyx(z, y, x);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, fsca_angle_(2.5f), fsca_angle_(-1.2f), fsca_angle_(0.3f), scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_zxy_u16)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zxy", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zxy(pos, fsca_angle_(a0), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    // A double beside uint16_t angles must not select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("zxy", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_zxy(pos, static_cast<double>(fsca_angle_(a0)), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_zxy(uint16_t)", [](const shz::vec3& p, uint16_t z, uint16_t x, uint16_t y, const shz::vec3& s) {
+                shz::xmtrx::trs_zxy(p, z, x, y, s);
+            },
+            "translate + rotate_zxy(uint16_t) + scale", [](const shz::vec3& p, uint16_t z, uint16_t x, uint16_t y, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_zxy(z, x, y);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, fsca_angle_(2.5f), fsca_angle_(0.3f), fsca_angle_(-1.2f), scl);
+    }
+GBL_TEST_CASE_END
+
+GBL_TEST_CASE(trs_yxz_u16)
+    GBL_TEST_VERIFY(check_xmtrx_trs_("yxz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_yxz(pos, fsca_angle_(a0), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    // A double beside uint16_t angles must not select the radian overload.
+    GBL_TEST_VERIFY(check_xmtrx_trs_("yxz", [](const shz::vec3& pos, float a0, float a1, float a2, const shz::vec3& scl) {
+        shz::xmtrx::trs_yxz(pos, static_cast<double>(fsca_angle_(a0)), fsca_angle_(a1), fsca_angle_(a2), scl);
+    }));
+    {
+        const shz::vec3 pos(10.0f, -20.0f, 30.0f);
+        const shz::vec3 scl(2.0f, -3.0f, 4.0f);
+
+        (benchmark_cmp<void>)(
+            "shz::xmtrx::trs_yxz(uint16_t)", [](const shz::vec3& p, uint16_t y, uint16_t x, uint16_t z, const shz::vec3& s) {
+                shz::xmtrx::trs_yxz(p, y, x, z, s);
+            },
+            "translate + rotate_yxz(uint16_t) + scale", [](const shz::vec3& p, uint16_t y, uint16_t x, uint16_t z, const shz::vec3& s) {
+                shz::xmtrx::translate(p.x, p.y, p.z);
+                shz::xmtrx::rotate_yxz(y, x, z);
+                shz::xmtrx::scale(s.x, s.y, s.z);
+            },
+            pos, fsca_angle_(-1.2f), fsca_angle_(0.3f), fsca_angle_(2.5f), scl);
+    }
+GBL_TEST_CASE_END
+
 GBL_TEST_REGISTER(read_write_registers,
                   read_write_rows,
                   read_write_cols,
@@ -5237,6 +5502,14 @@ GBL_TEST_REGISTER(read_write_registers,
                   rotate_zyx_u16,
                   rotate_zxy_u16,
                   rotate_yxz_u16,
+                  trs_xyz,
+                  trs_zyx,
+                  trs_zxy,
+                  trs_yxz,
+                  trs_xyz_u16,
+                  trs_zyx_u16,
+                  trs_zxy_u16,
+                  trs_yxz_u16,
                   ortho,
                   frustum,
                   perspective,

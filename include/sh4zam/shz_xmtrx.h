@@ -785,6 +785,48 @@ SHZ_INLINE void shz_xmtrx_rotate_zxy_u16(uint16_t zAngle, uint16_t xAngle, uint1
 //! Equivalent to shz_xmtrx_rotate_yxz(), with 16-bit binary angles.
 SHZ_INLINE void shz_xmtrx_rotate_yxz_u16(uint16_t yAngle, uint16_t xAngle, uint16_t zAngle) SHZ_NOEXCEPT;
 
+/*! Multiplies and accumulates XMTRX by a combined Translation, XYZ Rotation, and Scale transform.
+
+    Equivalent to chaining shz_xmtrx_translate(), shz_xmtrx_rotate_xyz(), and shz_xmtrx_scale()
+    in a single fused pass over XMTRX: `XMTRX = XMTRX * T(pos) * R_x(x) * R_y(y) * R_z(z) * S(scale)`.
+    Because the translation, scaled rotation columns, and final matrix multiply are combined
+    into one sequence with a single bank swap, results may differ slightly in rounding from
+    calling the three routines separately.
+
+    \param pos      Pointer to the 3D translation vector.
+    \param xRadians Rotation angle about the X axis, in radians.
+    \param yRadians Rotation angle about the Y axis, in radians.
+    \param zRadians Rotation angle about the Z axis, in radians.
+    \param scale    Pointer to the 3D scale vector.
+
+    \sa shz_xmtrx_trs_xyz_u16(), shz_xmtrx_translate(), shz_xmtrx_rotate_xyz(), shz_xmtrx_scale()
+*/
+SHZ_INLINE void shz_xmtrx_trs_xyz(const shz_vec3_t* pos, float xRadians, float yRadians, float zRadians, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to chaining shz_xmtrx_translate(), shz_xmtrx_rotate_zyx(), and shz_xmtrx_scale() in one pass.
+SHZ_INLINE void shz_xmtrx_trs_zyx(const shz_vec3_t* pos, float zRadians, float yRadians, float xRadians, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to chaining shz_xmtrx_translate(), shz_xmtrx_rotate_zxy(), and shz_xmtrx_scale() in one pass.
+SHZ_INLINE void shz_xmtrx_trs_zxy(const shz_vec3_t* pos, float zRadians, float xRadians, float yRadians, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to chaining shz_xmtrx_translate(), shz_xmtrx_rotate_yxz(), and shz_xmtrx_scale() in one pass.
+SHZ_INLINE void shz_xmtrx_trs_yxz(const shz_vec3_t* pos, float yRadians, float xRadians, float zRadians, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+/*! Equivalent to shz_xmtrx_trs_xyz(), with 16-bit binary angles (65536 per turn, the FSCA unit).
+
+    \sa shz_xmtrx_trs_xyz(), shz_xmtrx_rotate_xyz_u16()
+*/
+SHZ_INLINE void shz_xmtrx_trs_xyz_u16(const shz_vec3_t* pos, uint16_t xAngle, uint16_t yAngle, uint16_t zAngle, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to shz_xmtrx_trs_zyx(), with 16-bit binary angles.
+SHZ_INLINE void shz_xmtrx_trs_zyx_u16(const shz_vec3_t* pos, uint16_t zAngle, uint16_t yAngle, uint16_t xAngle, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to shz_xmtrx_trs_zxy(), with 16-bit binary angles.
+SHZ_INLINE void shz_xmtrx_trs_zxy_u16(const shz_vec3_t* pos, uint16_t zAngle, uint16_t xAngle, uint16_t yAngle, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
+//! Equivalent to shz_xmtrx_trs_yxz(), with 16-bit binary angles.
+SHZ_INLINE void shz_xmtrx_trs_yxz_u16(const shz_vec3_t* pos, uint16_t yAngle, uint16_t xAngle, uint16_t zAngle, const shz_vec3_t* scale) SHZ_NOEXCEPT;
+
 /*! Multiplies XMTRX by a 3D rotation matrix about an arbitrary axis.
 
     Constructs a 4x4 rotation matrix of \p radians about the axis with the given
