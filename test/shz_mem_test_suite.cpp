@@ -87,17 +87,46 @@ bool memcpy_offset_bench(const char* name) {
         dst.buffer.data() + DstOff, src.buffer.data() + SrcOff, Bytes);
 }
 
+// End each read at the end of the array. Exercise every tail length
+// before and after the first two eight-element blocks.
+template<typename T>
+bool memcpy_tail_verify(auto&& pFn) {
+    std::array<T, 24> src;
+    std::array<T, 26> dst;
+
+    for(size_t i = 0; i < src.size(); ++i)
+        src[i] = static_cast<T>(i + 1);
+
+    for(size_t n = 0; n <= src.size(); ++n) {
+        const auto* first = src.data() + (src.size() - n);
+        auto* out = dst.data() + 1;
+        dst.fill(0);
+
+        if(pFn(out, first, n * sizeof(T)) != out)
+            return false;
+        if(dst.front() || out[n])
+            return false;
+        for(size_t i = 0; i < n; ++i)
+            if(out[i] != first[i])
+                return false;
+    }
+
+    return true;
+}
+
 GBL_TEST_CASE(memcpy1)
     GBL_TEST_VERIFY((memcpy_verify<BUFFER_SIZE, 1, 1, PADDING>)(shz::memcpy1));
     memcpy_bench <BUFFER_SIZE, 1, 1, PADDING>(shz::memcpy1);
 GBL_TEST_CASE_END
 
 GBL_TEST_CASE(memcpy2)
+    GBL_TEST_VERIFY(memcpy_tail_verify<uint16_t>(shz::memcpy2));
     GBL_TEST_VERIFY((memcpy_verify<BUFFER_SIZE, 2, 2, PADDING>)(shz::memcpy2));
     GBL_TEST_VERIFY((memcpy_bench <BUFFER_SIZE, 2, 2, PADDING>)(shz::memcpy2));
 GBL_TEST_CASE_END
 
 GBL_TEST_CASE(memcpy4)
+    GBL_TEST_VERIFY(memcpy_tail_verify<uint32_t>(shz::memcpy4));
     GBL_TEST_VERIFY((memcpy_verify<BUFFER_SIZE, 4, 4, PADDING>)(shz::memcpy4));
     GBL_TEST_VERIFY((memcpy_bench <BUFFER_SIZE, 4, 4, PADDING>)(shz::memcpy4));
 GBL_TEST_CASE_END

@@ -84,9 +84,9 @@ SHZ_INLINE void* shz_memcpy2_sh4(void*       SHZ_RESTRICT dst,
     size_t blocks = bytes >> 3; // Block size of 16 bytes
 
     if(blocks) {
-        s += 8;
-
+        // Only form the end pointer for a block we have.
         do {
+            s += 8;
             const uint16_t r0 = *(--s);
             const uint16_t r1 = *(--s);
             const uint16_t r2 = *(--s);
@@ -95,7 +95,7 @@ SHZ_INLINE void* shz_memcpy2_sh4(void*       SHZ_RESTRICT dst,
             const uint16_t r5 = *(--s);
             const uint16_t r6 = *(--s);
             const uint16_t r7 = *(--s);
-            s += 16;
+            s += 8;
             *d++ = r7;
             *d++ = r6;
             *d++ = r5;
@@ -105,7 +105,6 @@ SHZ_INLINE void* shz_memcpy2_sh4(void*       SHZ_RESTRICT dst,
             *d++ = r1;
             *d++ = r0;
         } while(SHZ_LIKELY(--blocks));
-        s -= 8;
         bytes &= 0x7;
     }
 
@@ -144,10 +143,10 @@ SHZ_INLINE void* shz_memcpy4_sh4(void*       SHZ_RESTRICT dst,
 
     size_t blocks = bytes >> 3;
 
-   if(blocks) {
-        s += 8;
-
+    if(blocks) {
+        // Only form the end pointer for a block we have.
         do {
+            s += 8;
             const uint32_t r0 = *(--s);
             const uint32_t r1 = *(--s);
             const uint32_t r2 = *(--s);
@@ -156,7 +155,7 @@ SHZ_INLINE void* shz_memcpy4_sh4(void*       SHZ_RESTRICT dst,
             const uint32_t r5 = *(--s);
             const uint32_t r6 = *(--s);
             const uint32_t r7 = *(--s);
-            s += 16;
+            s += 8;
             *d++ = r7;
             *d++ = r6;
             *d++ = r5;
@@ -166,7 +165,6 @@ SHZ_INLINE void* shz_memcpy4_sh4(void*       SHZ_RESTRICT dst,
             *d++ = r1;
             *d++ = r0;
         } while(SHZ_LIKELY(--blocks));
-        s -= 8;
         bytes &= 0x7;
     }
 
